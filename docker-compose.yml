@@ -1,0 +1,11 @@
+services:
+  sift-workstation:
+    build:
+      context: docker
+      dockerfile: Dockerfile.sift
+    container_name: sift-workstation
+    volumes:
+      - ./evidence:/evidence:ro
+    restart: unless-stopped
+    # No network access needed for local forensic analysis
+    network_mode: none

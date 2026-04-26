@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.local
+evidence/
+*.dmp
+*.raw
+*.dd
+*.E01
+*.vmem
