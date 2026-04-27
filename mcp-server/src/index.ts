@@ -26,16 +26,14 @@ server.tool(
   },
   async ({ evidencePath, filter }) => {
     const fullPath = resolveEvidencePath(evidencePath);
-    const args = ["python3", "/usr/local/bin/amcacheparser.py", "-f", fullPath, "--json", "/tmp/amcache_out.json"];
-    await runSiftCommand(args);
-    const { stdout } = await runSiftCommand(["cat", "/tmp/amcache_out.json"]);
-    let results = JSON.parse(stdout);
-    if (filter) {
-      results = results.filter((e: Record<string, string>) =>
-        JSON.stringify(e).toLowerCase().includes(filter.toLowerCase())
-      );
-    }
-    return { content: [{ type: "text" as const, text: JSON.stringify(results, null, 2) }] };
+    const { stdout } = await runSiftCommand(["regripper", "-r", fullPath, "-p", "amcache"]);
+    const filtered = filter
+      ? stdout
+          .split("\n")
+          .filter(line => line.toLowerCase().includes(filter.toLowerCase()))
+          .join("\n")
+      : stdout;
+    return { content: [{ type: "text" as const, text: filtered.slice(0, 50000) }] };
   }
 );
 
@@ -51,7 +49,7 @@ server.tool(
   },
   async ({ evidencePath, startDate, endDate, pathFilter }) => {
     const fullPath = resolveEvidencePath(evidencePath);
-    const args = ["analyzeMFT.py", "-f", fullPath, "-o", "/tmp/mft_timeline.csv", "--csv"];
+    const args = ["analyzemft", "-f", fullPath, "-o", "/tmp/mft_timeline.csv", "--csv"];
     await runSiftCommand(args);
     const { stdout } = await runSiftCommand(["cat", "/tmp/mft_timeline.csv"]);
 
@@ -73,7 +71,40 @@ server.tool(
   },
   async ({ evidencePath }) => {
     const fullPath = resolveEvidencePath(evidencePath);
-    const args = ["python3", "/usr/local/bin/prefetch.py", "-f", fullPath, "--json"];
+    const args = ["python3", "-c", `
+import json
+import os
+import pyscca
+
+path = ${JSON.stringify(fullPath)}
+files = []
+if os.path.isdir(path):
+    files = [os.path.join(path, name) for name in os.listdir(path) if name.lower().endswith('.pf')]
+else:
+    files = [path]
+
+results = []
+for pf_path in files:
+    try:
+        prefetch = pyscca.open(pf_path)
+        accessed = []
+        for i in range(min(prefetch.number_of_filenames, 100)):
+            try:
+                accessed.append(prefetch.get_filename(i))
+            except Exception:
+                continue
+        results.append({
+            "file": os.path.basename(pf_path),
+            "executable": prefetch.get_executable_filename(),
+            "runCount": prefetch.get_run_count(),
+            "lastRunTime": str(prefetch.get_last_run_time(0)),
+            "accessedFiles": accessed,
+        })
+    except Exception as e:
+        results.append({"file": os.path.basename(pf_path), "error": str(e)})
+
+print(json.dumps(results, indent=2))
+`];
     const { stdout } = await runSiftCommand(args);
     return { content: [{ type: "text" as const, text: stdout }] };
   }
@@ -154,9 +185,8 @@ server.tool(
   },
   async ({ evidencePath }) => {
     const fullPath = resolveEvidencePath(evidencePath);
-    const args = ["python3", "/usr/local/bin/ShimCacheParser.py", "-i", fullPath, "--json"];
-    const { stdout } = await runSiftCommand(args);
-    return { content: [{ type: "text" as const, text: stdout }] };
+    const { stdout } = await runSiftCommand(["regripper", "-r", fullPath, "-p", "appcompatcache"]);
+    return { content: [{ type: "text" as const, text: stdout.slice(0, 50000) }] };
   }
 );
 
@@ -236,7 +266,7 @@ server.tool(
   },
   async ({ evidencePath, plugin, pid }) => {
     const fullPath = resolveEvidencePath(evidencePath);
-    const args = ["vol3", "-f", fullPath, plugin];
+    const args = ["vol", "-f", fullPath, plugin];
     if (pid !== undefined) args.push("--pid", String(pid));
 
     const { stdout } = await runSiftCommand(args, { timeout: 300_000 });

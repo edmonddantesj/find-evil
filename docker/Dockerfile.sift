@@ -13,6 +13,10 @@ RUN apt-get update && apt-get install -y \
     hashdeep \
     ssdeep \
     yara \
+    regripper \
+    python3-plaso \
+    python3-dfvfs \
+    python3-libscca \
     && rm -rf /var/lib/apt/lists/*
 
 # Python forensic packages
@@ -21,14 +25,9 @@ RUN pip3 install --no-cache-dir \
     python-registry \
     dissect \
     volatility3 \
-    plaso \
-    dfvfs \
     pefile \
     yara-python \
     analyzeMFT
-
-# ShimCacheParser
-RUN pip3 install --no-cache-dir ShimCacheParser 2>/dev/null || true
 
 # Evidence mount point
 RUN mkdir -p /evidence /tmp
