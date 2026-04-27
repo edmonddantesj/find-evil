@@ -17,7 +17,7 @@ Automated DFIR triage pipeline that uses SANS SIFT Workstation tools through a p
 Agent Loop (this skill)
   │
   ├── Step 1: Initial Triage
-  │   └── MCP: get_amcache, parse_prefetch, parse_evtx_logs, extract_mft_timeline
+  │   └── MCP: get_amcache, analyze_prefetch, parse_evtx_logs, extract_mft_timeline
   │
   ├── Step 2: Self-Evaluation
   │   └── Check: timeline consistency, evidence gaps, unsupported claims
@@ -90,12 +90,23 @@ Each iteration:
 ## Usage
 
 ```bash
+# Build and start the SIFT container
+docker compose up -d --build
+
 # Start MCP server
-cd mcp-server && npm run dev
+cd mcp-server && npm install && npm run build && npm start
 
 # Connect via OpenClaw
 openclaw mcp add find-evil-sift --command "node mcp-server/dist/index.js"
 ```
+
+## Runtime Notes
+
+- `create_supertimeline` relies on apt-packaged `python3-plaso` / `python3-dfvfs`
+- `get_amcache` and `parse_shimcache` currently route through `regripper`
+- `analyze_prefetch` currently routes through `pyscca`
+- `analyze_memory` invokes Volatility as `vol`
+- `extract_mft_timeline` invokes AnalyzeMFT as `analyzemft`
 
 ## Constraints
 
